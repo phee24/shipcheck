@@ -1,0 +1,15 @@
+{
+  "name": "shipcheck",
+  "version": "1.0.0",
+  "description": "ShipCheck: release readiness for Jira work items, with team workload from the Atlassian Teamwork Graph.",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/scoring.test.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.4.0",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2"
+  }
+}
