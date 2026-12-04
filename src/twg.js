@@ -125,6 +125,7 @@ export async function teamWorkloadFromGraph(accountId, maxMembers = 12) {
   }
   const members = membersRes.nodes.slice(0, maxMembers);
   const rows = [];
+  let totalNodes = 0;
   for (const m of members) {
     const work = await twgAll('assignedWork', Q.assignedWork, { userId: userAri(m.accountId) }, 'atlassianUserAssignedJiraWorkItems', 1);
     if (!work.ok) {
@@ -132,7 +133,13 @@ export async function teamWorkloadFromGraph(accountId, maxMembers = 12) {
       rows.push({ name: m.name, accountId: m.accountId, open: null, items: [] });
       continue;
     }
-    const open = work.nodes.filter((w) => w.status && !/^(done|closed|resolved)$/i.test(w.status.name || ''));
+    totalNodes += work.nodes.length;
+    // An assigned item counts as open unless its status is explicitly done,
+    // closed, or resolved. The graph may return items without a status;
+    // those are work too. The old filter dropped null-status items
+    // silently, which produced "0 open items" for people who demonstrably
+    // have open work.
+    const open = work.nodes.filter((w) => !w.status?.name || !/^(done|closed|resolved)$/i.test(w.status.name));
     if (!work.complete) notes.push(`Showing the first ${work.nodes.length} items for ${m.name}; there may be more.`);
     rows.push({
       name: m.name,
@@ -141,6 +148,30 @@ export async function teamWorkloadFromGraph(accountId, maxMembers = 12) {
       items: open.slice(0, 5).map((w) => ({ key: w.key, summary: w.summary, status: w.status?.name || null, webUrl: w.webUrl })),
     });
   }
+  // The graph answered fine but returned no assigned work at all for this
+  // team. On a site where the team demonstrably has Jira work, that means
+  // the graph has no data here (freshly seeded site, index not populated),
+  // not that the team has nothing to do. Degrade honestly instead of
+  // rendering false "0 open items" rows: the UI shows the "Teamwork Graph
+  // unavailable" message and the live Jira counts.
+  if (totalNodes === 0) {
+    return {
+      ok: false,
+      error: 'graph-empty',
+      team: team.displayName,
+      members: [],
+      graphNodes: 0,
+      graphOpen: 0,
+      notes: ['Teamwork Graph returned no assigned work items for this team on this site, so workload below is counted from live Jira data instead.'],
+    };
+  }
   rows.sort((a, b) => (b.open ?? -1) - (a.open ?? -1));
-  return { ok: true, team: team.displayName, members: rows, notes };
+  return {
+    ok: true,
+    team: team.displayName,
+    members: rows,
+    graphNodes: totalNodes,
+    graphOpen: rows.reduce((sum, r) => sum + (r.open ?? 0), 0),
+    notes,
+  };
 }

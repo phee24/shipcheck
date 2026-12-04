@@ -102,7 +102,22 @@ resolver.define('getTeamWorkload', async ({ context }) => {
     return { ok: false, error: 'no-account', team: null, members: [], notes: ['Teamwork Graph: could not tell who is viewing.'] };
   }
   try {
-    return await teamWorkloadFromGraph(accountId);
+    const result = await teamWorkloadFromGraph(accountId);
+    // One-line diagnostic for `forge logs`: what the graph actually
+    // returned for this viewer (team, members, nodes, open). Lets the
+    // live page be checked without a browser round-trip.
+    console.log(
+      JSON.stringify({
+        shipcheck: 'getTeamWorkload',
+        team: result.team ?? null,
+        members: result.members.length,
+        graphNodes: result.graphNodes ?? null,
+        graphOpen: result.graphOpen ?? null,
+        ok: result.ok,
+        error: result.error ?? null,
+      }),
+    );
+    return result;
   } catch (e) {
     return {
       ok: false,

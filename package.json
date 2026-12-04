@@ -4,7 +4,7 @@
   "description": "ShipCheck: release readiness for Jira work items, with team workload from the Atlassian Teamwork Graph.",
   "private": true,
   "scripts": {
-    "test": "node --test test/scoring.test.js"
+    "test": "node --test --experimental-test-module-mocks test/scoring.test.js test/twg.test.js"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",
